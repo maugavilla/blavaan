@@ -1,17 +1,17 @@
-# This code is based on code from the LERSIL package, authored by Ben Goodrich
+## This code is based on code from the LERSIL package, authored by Ben Goodrich
 
-# Convert a skeleton matrix in R to the internal format used by Stan
-#
-# @param skeleton A matrix that indicates the restrictions placed on
-#   its elements. If `NA`, then the element is unrestricted. If
-#   `Inf` or `-Inf`, the element is unrestricted but is constrained
-#   to be positive or negative respectively. Otherwise, the element is 
-#   fixed to the specified number, which is often zero but can be any finite 
-#   value.
-# @return A list containing the sparse representation of the input matrix
+## Convert a skeleton matrix in R to the internal format used by Stan
+##
+## @param skeleton A matrix that indicates the restrictions placed on
+##   its elements. If `NA`, then the element is unrestricted. If
+##   `Inf` or `-Inf`, the element is unrestricted but is constrained
+##   to be positive or negative respectively. Otherwise, the element is 
+##   fixed to the specified number, which is often zero but can be any finite 
+##   value.
+## @return A list containing the sparse representation of the input matrix
 make_sparse_skeleton <- function(skeleton) {
   stopifnot(is.matrix(skeleton))
-  #skeleton[is.na(skeleton)] <- 1L
+  ## skeleton[is.na(skeleton)] <- 1L
   vals <- c(t(skeleton)) # vals needs to be in row-major order
   ## addresses change to Matrix clashing with extract_sparse_parts
   spmat <- Matrix::Matrix(!(skeleton==0L), doDiag=FALSE, sparse=TRUE)
@@ -42,7 +42,8 @@ group_sparse_skeleton <- function(skeleton) {
     tmpv <- c(tmpv, list(parts$v))
   }
 
-  vdat <- wdat <- matrix(0, Ng, max(g_len))
+  vdat <- matrix(1, Ng, max(g_len))
+  wdat <- matrix(0, Ng, max(g_len))
   udat <- matrix(0, Ng, max(u_len))
 
   for (g in 1:Ng) {
@@ -59,11 +60,11 @@ group_sparse_skeleton <- function(skeleton) {
   return(out)
 }
 
-# Get prior parameters in a manner that Stan will like
-#
-# @param lavpartable A lavaan partable with "priors" column
-# @param mat The matrix for which we are obtaining priors
-# @return A list containing the prior parameters
+## Get prior parameters in a manner that Stan will like
+##
+## @param lavpartable A lavaan partable with "priors" column
+## @param mat The matrix for which we are obtaining priors
+## @return A list containing the prior parameters
 format_priors <- function(lavpartable, level = 1L) {
   ## parameter matrices are filled in by row, so need to make
   ## sure we get parameters in the right order!
@@ -199,11 +200,11 @@ format_priors <- function(lavpartable, level = 1L) {
   return(out)
 }
 
-# Check that priors match what is in the stan file
-#
-# @param lavpartable A lavaan partable with "priors" column
-# @param mat The matrix for which we are obtaining priors
-# @return nothing
+## Check that priors match what is in the stan file
+##
+## @param lavpartable A lavaan partable with "priors" column
+## @param mat The matrix for which we are obtaining priors
+## @return nothing
 check_priors <- function(lavpartable) {
   right_pris <- sapply(dpriors(target = "stan"), function(x) strsplit(x, "[, ()]+")[[1]][1])
   ## add additional prior options here
@@ -230,7 +231,7 @@ check_priors <- function(lavpartable) {
 }
 
 
-#' Obtain data list for stanmarg.
+## Obtain data list for stanmarg.
 stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
                           miss, Np, Nobs, Obsvar, # missing
                           ord, Nord, ordidx, contidx, nlevs,
@@ -248,17 +249,19 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
                           w14skel, w15skel, emiter,
                           lam_y_sign, lam_x_sign, alph_sign, # sign constraint matrices
                           gam_sign, b_sign, psi_r_sign, psi_r_sign_f,
-                          psinblk, psidims, psiblkse, psiorder, psirevord, phi_r_sign,
-                          thetanblk, thetadims, thetablkse, thetaorder, thetarevord,
+                          psinblk, psidims, psiblkse, psiblkpri, psiorder, psirevord, phi_r_sign,
+                          thetanblk, thetadims, thetablkse, thetablkpri, thetaorder, thetarevord,
                           lavpartable = NULL, # for priors
                           dumlv = NULL, # for sampling lvs
                           wigind = NULL, # wiggle indicator
                           pri_only = FALSE, # prior predictive sampling
                           do_reg = FALSE, # regression sampling
                           multilev, mean_d, cov_w, log_lik_x, cov_d, nclus, cluster_size, # level 2 data
-                          ncluster_sizes, mean_d_full, cov_d_full, log_lik_x_full, xbar_w, xbar_b,
-                          cov_b, gs, cluster_sizes, cluster_size_ns, between_idx, N_between,
+                          ncluster_sizes, mean_d_full, cov_d_full, log_lik_x_full,
+                          cluster_sizes, cluster_size_ns, between_idx, N_between,
                           within_idx, N_within, both_idx, N_both, ov_idx1, ov_idx2, p_tilde, N_lev,
+                          n_ypatt, ypatt_nobs, ypatt_obsidx, row_ypatt, # level 2 missing data
+                          n_zpatt, zpatt_nobs, zpatt_obsidx, clus_zpatt, Zrow,
                           Lambda_y_skeleton_c = NULL, # level 2 matrices
                           B_skeleton_c = NULL, Theta_skeleton_c = NULL, Theta_r_skeleton_c = NULL,
                           Theta_r_skeleton_f_c = NULL,
@@ -268,13 +271,13 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
                           w9skel_c = NULL, w10skel_c = NULL, w11skel_c = NULL, w13skel_c = NULL,
                           w14skel_c = NULL,
                           lam_y_sign_c = NULL, b_sign_c = NULL, alph_sign_c = NULL, psi_r_sign_c = NULL,
-                          psi_r_sign_f_c, psinblk_c, psidims_c, psiblkse_c, psiorder_c, psirevord_c,
-                          thetanblk_c, thetadims_c, thetablkse_c, thetaorder_c, thetarevord_c,
+                          psi_r_sign_f_c, psinblk_c, psidims_c, psiblkse_c, psiblkpri_c, psiorder_c, psirevord_c,
+                          thetanblk_c, thetadims_c, thetablkse_c, thetablkpri_c, thetaorder_c, thetarevord_c,
                           phi_r_sign_c = NULL, dumlv_c = NULL, wigind_c = NULL,
                           Ndum = NULL, dum_ov_idx = NULL, dum_lv_idx = NULL, # for bsam
                           Ndum_x = NULL, dum_ov_x_idx = NULL, dum_lv_x_idx = NULL,
                           measnblk = NULL, measblkse = NULL, measorder = NULL, measrevord = NULL,
-                          ngh = NULL, ghnode = NULL, ghwt = NULL,
+                          ngh = NULL, ghnode = NULL, ghwt = NULL, orig_id = NULL,
                           ...) {
   
   dat <- list()
@@ -323,9 +326,13 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
   dat$ngh <- ngh
   dat$ghnode <- ghnode
   dat$ghwt <- ghwt
+  dat$orig_id <- orig_id
   
   dat$use_suff <- 1L
   if (ord | multilev) dat$use_suff <- 0L
+
+  dat$use_wcp <- 0L # reduce_sum() within-chain parallelization; off by default
+  dat$grainsize <- 1L
 
   dat$has_data <- 0L
   dat$use_cov <- 0L
@@ -390,10 +397,6 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
   dat$mean_d_full <- mean_d_full
   dat$cov_d_full <- cov_d_full
   dat$log_lik_x_full <- log_lik_x_full
-  dat$xbar_w <- xbar_w
-  dat$xbar_b <- xbar_b
-  dat$cov_b <- cov_b
-  dat$gs <- gs
   dat$nclus <- nclus
   dat$cluster_size <- cluster_size
   dat$ncluster_sizes <- ncluster_sizes
@@ -407,6 +410,17 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
   dat$p_tilde <- p_tilde
   dat$N_lev <- N_lev
 
+  ## level 2 missing data (two-level FIML/MAR patterns)
+  dat$n_ypatt <- array(n_ypatt, length(n_ypatt))
+  dat$ypatt_nobs <- array(ypatt_nobs, length(ypatt_nobs))
+  dat$ypatt_obsidx <- ypatt_obsidx
+  dat$row_ypatt <- array(row_ypatt, length(row_ypatt))
+  dat$n_zpatt <- array(n_zpatt, length(n_zpatt))
+  dat$zpatt_nobs <- array(zpatt_nobs, length(zpatt_nobs))
+  dat$zpatt_obsidx <- zpatt_obsidx
+  dat$clus_zpatt <- array(clus_zpatt, length(clus_zpatt))
+  dat$Zrow <- Zrow
+
   ## level 1 matrix info
   dat <- c(dat, stanmarg_matdata(dat, Lambda_y_skeleton, Lambda_x_skeleton,
                                  Gamma_skeleton, B_skeleton, Theta_skeleton,
@@ -416,7 +430,7 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
                                  Psi_r_skeleton_f, Theta_r_skeleton_f, level = 1L))
   dat$lam_y_sign <- lam_y_sign
   dat$w1skel <- w1skel
-  #dat$lam_x_sign <- lam_x_sign
+  ## dat$lam_x_sign <- lam_x_sign
   dat$w3skel <- w3skel
   dat$gam_sign <- gam_sign
   dat$w4skel <- w4skel
@@ -431,10 +445,12 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
   dat$psinblk <- psinblk
   dat$psidims <- psidims
   dat$psiblkse <- psiblkse
+  dat$psiblkpri <- psiblkpri
   dat$psiorder <- psiorder
   dat$psirevord <- psirevord
   dat$thetanblk <- thetanblk
   dat$thetablkse <- thetablkse
+  dat$thetablkpri <- thetablkpri
   dat$thetadims <- thetadims
   dat$thetaorder <- thetaorder
   dat$thetarevord <- thetarevord
@@ -466,6 +482,7 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
   dat$psinblk_c <- psinblk_c
   dat$psidims_c <- psidims_c
   dat$psiblkse_c <- psiblkse_c
+  dat$psiblkpri_c <- psiblkpri_c  
   dat$psiorder_c <- psiorder_c
   dat$psirevord_c <- psirevord_c
   dat$w13skel_c <- w13skel_c
@@ -473,6 +490,7 @@ stanmarg_data <- function(YX = NULL, S = NULL, YXo = NULL, N, Ng, grpnum, # data
   dat$w14skel_c <- w14skel_c
   dat$thetanblk_c <- thetanblk_c
   dat$thetablkse_c <- thetablkse_c
+  dat$thetablkpri_c <- thetablkpri_c
   dat$thetadims_c <- thetadims_c
   dat$thetaorder_c <- thetaorder_c
   dat$thetarevord_c <- thetarevord_c
@@ -531,13 +549,13 @@ stanmarg_matdata <- function(indat, Lambda_y_skeleton, Lambda_x_skeleton = NULL,
     dat$q <- dim(Lambda_x_skeleton)[2]
     dat$n <- dim(Lambda_x_skeleton)[3]
 
-    #tmpres <- group_sparse_skeleton(Lambda_x_skeleton)
-    #dat$len_w2 <- max(tmpres$g_len)
-    #dat$w2 <- tmpres$w
-    #dat$v2 <- tmpres$v
-    #dat$u2 <- tmpres$u
-    #dat$wg2 <- array(tmpres$g_len, length(tmpres$g_len))
-    #dat$w2skel <- w2skel
+    ## tmpres <- group_sparse_skeleton(Lambda_x_skeleton)
+    ## dat$len_w2 <- max(tmpres$g_len)
+    ## dat$w2 <- tmpres$w
+    ## dat$v2 <- tmpres$v
+    ## dat$u2 <- tmpres$u
+    ## dat$wg2 <- array(tmpres$g_len, length(tmpres$g_len))
+    ## dat$w2skel <- w2skel
 
 
     tmpres <- group_sparse_skeleton(Gamma_skeleton)
@@ -636,19 +654,19 @@ stanmarg_matdata <- function(indat, Lambda_y_skeleton, Lambda_x_skeleton = NULL,
       tmpmat[lower.tri(tmpmat)] <- tmpmat[upper.tri(tmpmat)] <- 0L
       dPhi[g,,] <- tmpmat
     }
-    #tmpres <- group_sparse_skeleton(dPhi)
-    #dat$len_w11 <- max(tmpres$g_len)
-    #dat$w11 <- tmpres$w
-    #dat$v11 <- tmpres$v
-    #dat$u11 <- tmpres$u
-    #dat$wg11 <- array(tmpres$g_len, length(tmpres$g_len))
+    ## tmpres <- group_sparse_skeleton(dPhi)
+    ## dat$len_w11 <- max(tmpres$g_len)
+    ## dat$w11 <- tmpres$w
+    ## dat$v11 <- tmpres$v
+    ## dat$u11 <- tmpres$u
+    ## dat$wg11 <- array(tmpres$g_len, length(tmpres$g_len))
 
-    #tmpres <- group_sparse_skeleton(Phi_r_skeleton)
-    #dat$len_w12 <- max(tmpres$g_len)
-    #dat$w12 <- tmpres$w
-    #dat$v12 <- tmpres$v
-    #dat$u12 <- tmpres$u
-    #dat$wg12 <- array(tmpres$g_len, length(tmpres$g_len))
+    ## tmpres <- group_sparse_skeleton(Phi_r_skeleton)
+    ## dat$len_w12 <- max(tmpres$g_len)
+    ## dat$w12 <- tmpres$w
+    ## dat$v12 <- tmpres$v
+    ## dat$u12 <- tmpres$u
+    ## dat$wg12 <- array(tmpres$g_len, length(tmpres$g_len))
   }
 
   if (indat$has_data & is.null(Nu_skeleton)) stop("blavaan ERROR: Nu_skeleton not provided")

@@ -2,6 +2,12 @@
 adapted_ghq <- function(fit, ngq, samprow = NULL) {
   samps <- do.call("rbind", make_mcmc(fit@external$mcmcout, fit@external$stanlvs))
 
+  if (is.null(samprow)) {
+    ## compute ll at posterior mean
+    samps[1,] <- colMeans(samps)
+    samprow <- 1
+  }
+  
   lavmodel <- fill_params(samps[samprow, , drop = FALSE], fit@Model, fit@ParTable)
   GLIST <- lavmodel@GLIST
   if (any(GLIST$theta[lower.tri(GLIST$theta)] != 0L)) stop("blavaan ERROR: The quadrature method cannot be used with non-diagonal theta matrix.")
@@ -23,14 +29,18 @@ adapted_ghq <- function(fit, ngq, samprow = NULL) {
   nqpt <- NROW(x.star.list[[1]])
   out <- matrix(NA, length(etamncov[[1]]), nqpt)
 
-  for(i in 1:nqpt){
+  for(i in 1:nqpt) {
     samps[samprow,grep("^eta", colnames(samps))] <- as.numeric( sapply(1:length(etamncov[[1]]), function(k) x.star.list[[k]][i,]) )
 
     out[,i] <- get_ll(postsamp = samps[samprow,], fit,
                       casewise = TRUE, conditional = TRUE)
   }
 
-  out <- exp(out) * do.call("rbind", w.star.list)
+  if (nrow(etamncov[[2]][[1]]) == 1) {
+    out <- exp(out) * t(do.call("cbind", w.star.list))
+  } else {
+    out <- exp(out) * do.call("rbind", w.star.list)
+  }
   
   return( log( rowSums(out) ) )
 }
@@ -97,9 +107,9 @@ fixed_ghq <- function(fit, ngq, samprow = NULL) {
 
         for(k in 1:max(standata$YXo[,tmpidx])) {
           tmpprob <- pnorm(utau[k], mean = mnvec[tmpidx,], sd = sqrt(mms$theta[tmpidx, tmpidx])) -
-            pnorm(ltau[k], mean = mnvec[tmpidx,], sd = sqrt(mms$theta[tmpidx, tmpidx]))
+          pnorm(ltau[k], mean = mnvec[tmpidx,], sd = sqrt(mms$theta[tmpidx, tmpidx]))
 
-          #tmpprob[tmpprob == 0] <- 1e-300
+          ## tmpprob[tmpprob == 0] <- 1e-300
 
           likevals[, k, j, g] <- log(tmpprob)
         }
@@ -158,8 +168,8 @@ adapted_weights <- function(samps, ngq, alphas, psis, grpidx, etamns, etacovs, N
 
     x.star.list[[i]] <- t(as.matrix(C %*% t(XW$x)) + tmpmn)
     w.star.list[[i]] <- XW2pi * eXWxcp * prod(diag(C)) * ## = det(C) for triangular matrix
-      lavdmvnorm(x.star.list[[i]], Mu = alphas[[grpidx[i]]],
-                 Sigma = psis[[grpidx[i]]], log = FALSE)
+    lavdmvnorm(x.star.list[[i]], Mu = alphas[[grpidx[i]]],
+               Sigma = psis[[grpidx[i]]], log = FALSE)
   }
   
   list(x.star.list, w.star.list)
@@ -174,9 +184,9 @@ eta_moments <- function(samps, N) {
   for (i in 1:N) {
     tmpcol <- grep(paste0("eta[", i, ","), colnames(etasamps), fixed = TRUE)
 
-    etamns[[i]] <- colMeans(etasamps[, tmpcol])
+    etamns[[i]] <- colMeans(etasamps[, tmpcol, drop = FALSE])
 
-    etacovs[[i]] <- cov(etasamps[, tmpcol])
+    etacovs[[i]] <- cov(etasamps[, tmpcol, drop = FALSE])
   }
 
   list(etamns, etacovs)
